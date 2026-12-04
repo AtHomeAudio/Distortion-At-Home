@@ -1,6 +1,6 @@
 // Offline test for Distortion At Home: runs every mode and factory preset over a test loop, checks
 // levels / latency / state, and snapshots the editor views to PNG.
-// Usage: DistortionTest <outputDir>
+// Usage: DistortionTest <outputDir> [site]   (site = just the 2x website screenshots)
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -98,6 +98,32 @@ int main (int argc, char** argv)
     outDir.createDirectory();
     const auto in = testLoop();
     writeWav (in, outDir.getChildFile ("input.wav"));
+
+    // screenshots for the website, at 2x: DistortionTest <dir> site
+    if (argc > 2 && String (argv[2]) == "site")
+    {
+        AudioBuffer<float> part (2, (int) (sr * 1.03));   // ends just after a kick, so the scope shows it
+        for (int ch = 0; ch < 2; ++ch)
+            part.copyFrom (ch, 0, in, ch, 0, part.getNumSamples());
+
+        struct Shot { const char* file; int preset, view; };
+        for (auto s : { Shot { "site_crank.png", 0, 0 }, Shot { "site_shape.png", 7, 1 }, Shot { "site_draw.png", 14, 1 } })
+        {
+            auto p = std::make_unique<DistProcessor>();
+            p->presets->loadFactory (s.preset);
+            if (s.preset == 0)
+                set (*p, "drive", 22.0f);
+            p->view = s.view;
+            p->uiScale = 2.0f;
+            run (*p, part);
+            std::unique_ptr<AudioProcessorEditor> ed (p->createEditorAndMakeActive());
+            auto* e = dynamic_cast<DistEditor*> (ed.get());
+            e->tickForTest();
+            snapshot (*e, outDir.getChildFile (s.file));
+            p->editorBeingDeleted (ed.get());
+        }
+        return 0;
+    }
 
     // --- every mode at +24 dB drive, auto gain on ---
     std::cout << "== modes (drive +24 dB, auto gain) ==" << std::endl;

@@ -68,7 +68,7 @@ public:
 
     void setView (int v);
     void setScale (float s);
-    void tickForTest() { timerCallback(); }
+    void tickForTest() { top->refresh(); timerCallback(); }
 
     static constexpr int baseW = 900, baseH = 520;
 
